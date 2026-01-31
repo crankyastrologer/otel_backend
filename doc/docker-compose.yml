@@ -1,0 +1,75 @@
+version: "3.4"
+
+services:
+  # ==========================================
+  # 1. STORAGE LAYER (MinIO + Init)
+  # ==========================================
+  minio:
+    image: minio/minio
+    ports:
+      - "9000:9000" # API Port (Tempo talks to this)
+      - "9001:9001" # Console Port (Browser UI)
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    # Start server and create data dir
+    entrypoint: ["sh", "-c", "mkdir -p /data && minio server /data --console-address ':9001'"]
+    volumes:
+      - minio_data:/data
+
+  # This ephemeral container runs ONCE to create the bucket
+  minio-init:
+    image: minio/mc
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until (mc alias set local http://minio:9000 minioadmin minioadmin); do echo '...waiting for minio...'; sleep 1; done;
+      mc mb local/tempo-traces || echo 'Bucket already exists';
+      mc admin config set local api requests_max=0;
+      exit 0;
+      "
+
+  # ==========================================
+  # 2. CACHE LAYER (Redis)
+  # ==========================================
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+
+  # ==========================================
+  # 3. TRACE ENGINE (Tempo)
+  # ==========================================
+  tempo:
+    image: grafana/tempo:2.4.1
+    command: [ "-config.file=/etc/tempo.yaml" ]
+    volumes:
+      - ./config/tempo.yaml:/etc/tempo.yaml
+    ports:
+      - "4318:4318"  # OTLP HTTP (FastAPI sends traces here)
+      - "3200:3200"  # Tempo Internal API (FastAPI queries this)
+    depends_on:
+      minio:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+
+  # ==========================================
+  # 4. INTERNAL DASHBOARD (Grafana)
+  # ==========================================
+  grafana:
+    image: grafana/grafana
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+    volumes:
+      - ./config/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml
+    ports:
+      - "3000:3000"
+    depends_on:
+      - tempo
+
+volumes:
+  minio_data:
