@@ -12,3 +12,10 @@ datasources:
     editable: true
     apiVersion: 1
     uid: tempo
+
+    # --- ADD THIS SECTION ---
+    # This injects the Tenant ID into every query Grafana makes
+    jsonData:
+      httpHeaderName1: "X-Scope-OrgID"
+    secureJsonData:
+      httpHeaderValue1: "org_test_123" # Must match your SQLite Org ID

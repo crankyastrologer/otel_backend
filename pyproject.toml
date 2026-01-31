@@ -11,3 +11,10 @@ dependencies = [
     "sqlmodel>=0.0.31",
     "uvicorn>=0.40.0",
 ]
+
+[dependency-groups]
+dev = [
+    "opentelemetry-api>=1.39.1",
+    "opentelemetry-exporter-otlp-proto-http>=1.39.1",
+    "opentelemetry-sdk>=1.39.1",
+]

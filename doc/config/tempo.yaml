@@ -1,3 +1,5 @@
+multitenancy_enabled: true  # <--- ADD THIS LINE
+
 server:
   http_listen_port: 3200
 
@@ -13,7 +15,7 @@ ingester:
 
 compactor:
   compaction:
-    block_retention: 336h  # CHANGED: 14d -> 336h (14 * 24)
+    block_retention: 336h
     compacted_block_retention: 1h
 
 storage:
